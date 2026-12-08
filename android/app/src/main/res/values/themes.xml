@@ -1,0 +1,14 @@
+<resources>
+    <style name="Theme.WaveRemote" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#0057B8</item>
+        <item name="colorSecondary">#00B4E6</item>
+    </style>
+
+    <style name="Theme.WaveRemote.Transparent" parent="Theme.WaveRemote">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

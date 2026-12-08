@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">WaveRetailer Remote</string>
+    <string name="accessibility_label">WaveRetailer Remote Control</string>
+    <string name="accessibility_description">Allows authorised WaveRetailer operators to control this screen remotely (taps, swipes, back/home and text entry). No content is read or stored.</string>
+    <string name="notif_channel">Remote access</string>
+    <string name="notif_idle">Connected to WaveRetailer – ready for remote support</string>
+    <string name="notif_offline">Reconnecting to WaveRetailer…</string>
+    <string name="notif_active">Remote session active: %1$s</string>
+</resources>
