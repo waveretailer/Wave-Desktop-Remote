@@ -63,6 +63,8 @@ function iceServers(identity) {
 // REST API
 // ---------------------------------------------------------------------------------------------
 const app = express();
+// Behind the local HTTPS proxy (Caddy), read the real store IP so rate limits are per store
+app.set('trust proxy', 'loopback');
 app.use(express.json({ limit: '32kb' }));
 
 const requireOperator = (req, res, next) => {
