@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>WaveRetailer Remote – test console</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { margin: 0; padding: 16px; font: 14px system-ui, sans-serif; background: #eef3fa; }
+    form { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    input { padding: 8px; border: 1px solid #b9c8de; border-radius: 6px; min-width: 220px; }
+    button { padding: 8px 14px; background: #0057b8; color: #fff; border: 0; border-radius: 6px; cursor: pointer; }
+    #remote { height: calc(100vh - 90px); }
+  </style>
+</head>
+<body>
+  <!-- Stand-alone test page. In production the viewer lives inside WaveRetailer → Screens,
+       and the operator JWT comes from the WaveRetailer backend, not a text box. -->
+  <form id="f">
+    <input id="relay" value="ws://localhost:8080" placeholder="Relay URL" />
+    <input id="token" placeholder="Operator JWT" />
+    <input id="device" placeholder="Screen ID" />
+    <button>Connect</button>
+  </form>
+  <div id="remote"></div>
+
+  <script src="wave-remote-viewer.js"></script>
+  <script>
+    document.getElementById('f').onsubmit = (e) => {
+      e.preventDefault();
+      const viewer = new WaveRemoteViewer({
+        container: document.getElementById('remote'),
+        relayUrl: document.getElementById('relay').value,
+        getToken: async () => document.getElementById('token').value,
+        deviceId: document.getElementById('device').value,
+      });
+      viewer.connect();
+    };
+  </script>
+</body>
+</html>
