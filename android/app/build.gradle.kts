@@ -25,6 +25,12 @@ android {
     buildFeatures { buildConfig = true }
 
     signingConfigs {
+        // Sign with every scheme (like Kiosk Player): some signage installers reject v2-only APKs
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
         create("release") {
             if (releaseKeystore.exists()) {
                 storeFile = releaseKeystore
@@ -32,6 +38,9 @@ android {
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             }
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
@@ -44,6 +53,13 @@ android {
                             else signingConfigs.getByName("debug")
         }
     }
+
+    // Compress native libraries and unpack them at install (like Kiosk Player).
+    // Some vendor installers fail with "App not installed" on uncompressed, page-aligned libraries.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
