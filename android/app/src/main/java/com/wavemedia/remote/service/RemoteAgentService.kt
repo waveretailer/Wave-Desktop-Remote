@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -48,6 +49,10 @@ class RemoteAgentService : Service(), SignalingClient.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var wakeLock: PowerManager.WakeLock? = null
     private var connected = false
+
+    // TURN logins from the relay last an hour, so keep them instead of fetching on every connect
+    private var cachedIce: JSONArray? = null
+    private var cachedIceAt = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -109,6 +114,7 @@ class RemoteAgentService : Service(), SignalingClient.Listener {
         connected = true
         reportStatus()
         updateNotification()
+        scope.launch { iceServers() }   // warm the cache so the first connect doesn't wait for it
     }
 
     override fun onDisconnected() {
@@ -135,6 +141,18 @@ class RemoteAgentService : Service(), SignalingClient.Listener {
         }
     }
 
+    private suspend fun iceServers(): JSONArray {
+        val cached = cachedIce
+        if (cached != null && System.currentTimeMillis() - cachedIceAt < ICE_CACHE_MS) return cached
+        val fresh = runCatching { EnrolmentApi.iceServers(config.serverUrl, config.deviceToken!!) }.getOrNull()
+        if (fresh != null && fresh.length() > 0) {
+            cachedIce = fresh
+            cachedIceAt = System.currentTimeMillis()
+            return fresh
+        }
+        return cached ?: JSONArray()
+    }
+
     private fun startSession(sessionId: String, operatorName: String) {
         val s = streamer
         if (s == null) {
@@ -149,12 +167,10 @@ class RemoteAgentService : Service(), SignalingClient.Listener {
                 .put("reason", "input-disabled"))
         }
         scope.launch {
-            val ice = runCatching { EnrolmentApi.iceServers(config.serverUrl, config.deviceToken!!) }
-                .getOrDefault(org.json.JSONArray())
             val session = PeerSession(
                 sessionId = sessionId,
                 streamer = s,
-                iceServers = ice,
+                iceServers = iceServers(),
                 sendSignal = { signaling?.send(it) },
                 onInput = { cmd -> scope.launch { RemoteInputService.instance?.handle(cmd) } },
                 onClosed = { closed -> scope.launch { onSessionClosed(closed) } }
@@ -237,6 +253,7 @@ class RemoteAgentService : Service(), SignalingClient.Listener {
     companion object {
         private const val TAG = "WaveAgent"
         private const val NOTIF_ID = 42
+        private const val ICE_CACHE_MS = 30 * 60_000L   // relay TURN logins are valid for 60 minutes
         const val EXTRA_PROJECTION_DATA = "projection_data"
 
         fun start(context: Context, projectionData: Intent? = null) {
