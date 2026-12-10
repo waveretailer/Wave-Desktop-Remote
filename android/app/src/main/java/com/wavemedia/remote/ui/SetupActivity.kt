@@ -20,7 +20,11 @@ import com.wavemedia.remote.input.RemoteInputService
 import com.wavemedia.remote.service.RemoteAgentService
 import kotlinx.coroutines.launch
 
-/** One-time installer screen: pair → enable accessibility → allow capture. */
+/**
+ * One-time installer screen: pair → enable accessibility → allow capture.
+ * After these steps the screen needs nobody in store: it reconnects after reboots and
+ * accepts the screen-sharing prompt itself, so admins can log in remotely at any time.
+ */
 class SetupActivity : AppCompatActivity() {
 
     private lateinit var config: DeviceConfig
@@ -59,6 +63,12 @@ class SetupActivity : AppCompatActivity() {
         findViewById<Button>(R.id.startButton).setOnClickListener {
             if (!config.isEnrolled) { toast("Pair the screen first"); return@setOnClickListener }
             requestBatteryExemption()
+            // Needed so the app can restart itself after a reboot without anyone at the screen
+            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+                toast("Turn on 'Display over other apps' for WaveRetailer Remote, then press 3 again")
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                return@setOnClickListener
+            }
             ConsentActivity.launch(this)
         }
 
@@ -72,11 +82,16 @@ class SetupActivity : AppCompatActivity() {
     override fun onResume() { super.onResume(); refresh() }
 
     private fun refresh() {
+        val paired = config.isEnrolled
+        val control = RemoteInputService.instance != null
+        val autoStart = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
         status.text = buildString {
-            append(if (config.isEnrolled) "✔ Paired (screen ${config.deviceId})\n" else "✖ Not paired\n")
-            append(if (RemoteInputService.instance != null) "✔ Remote control enabled\n" else "✖ Remote control (Accessibility) off\n")
-            append(if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this@SetupActivity))
-                "✖ 'Display over other apps' not granted (needed for auto-start after reboot)\n" else "✔ Auto-start after reboot\n")
+            append(if (paired) "✔ Paired (screen ${config.deviceId})\n" else "✖ Not paired\n")
+            append(if (control) "✔ Remote control enabled\n" else "✖ Remote control (Accessibility) off\n")
+            append(if (autoStart) "✔ Auto-start after reboot\n" else "✖ 'Display over other apps' not granted (needed for auto-start after reboot)\n")
+            if (paired && control && autoStart) {
+                append("\nAll set: admins can now log in remotely at any time. You can leave this screen.\n")
+            }
         }
     }
 

@@ -18,8 +18,8 @@ android {
         versionCode = ciVersionCode
         versionName = "1.0.$ciVersionCode"
 
-        // Default relay server – can be overridden at enrolment time.
-        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://remote.waveretailer.com\"")
+        // Default relay server (the Lightsail relay) – can be overridden at enrolment time.
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"https://waveremote.waveretailer.com\"")
     }
 
     buildFeatures { buildConfig = true }
