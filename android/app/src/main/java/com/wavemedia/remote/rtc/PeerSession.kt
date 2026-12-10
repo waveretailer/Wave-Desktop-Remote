@@ -37,6 +37,7 @@ class PeerSession(
     private val inputChannel: DataChannel
     private var sender: RtpSender? = null
     private var closed = false
+    private var joined = false
     private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
     private var remoteDescriptionSet = false
 
@@ -46,6 +47,8 @@ class PeerSession(
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
             bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
             rtcpMuxPolicy = PeerConnection.RtcpMuxPolicy.REQUIRE
+            // Start gathering routes before the offer is made, so the first candidates go out sooner
+            iceCandidatePoolSize = 2
         }
 
         pc = streamer.factory.createPeerConnection(config, object : PeerConnection.Observer {
@@ -62,7 +65,6 @@ class PeerSession(
             override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
                 Log.i(TAG, "[$sessionId] connection: $state")
                 when (state) {
-                    PeerConnection.PeerConnectionState.CONNECTED -> streamer.viewerJoined()
                     PeerConnection.PeerConnectionState.FAILED,
                     PeerConnection.PeerConnectionState.CLOSED -> close()
                     else -> Unit
@@ -80,6 +82,11 @@ class PeerSession(
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(r: RtpReceiver, s: Array<out MediaStream>) {}
         }) ?: error("Could not create PeerConnection")
+
+        // Switch the capture to full quality now, not after connecting, so the first picture is
+        // sharp and the encoder is already warm when the link comes up
+        streamer.viewerJoined()
+        joined = true
 
         sender = pc.addTrack(streamer.track, listOf("wave-screen"))
         tuneSender()
@@ -115,11 +122,12 @@ class PeerSession(
     fun start() {
         pc.createOffer(object : SimpleSdpObserver() {
             override fun onCreateSuccess(sdp: SessionDescription) {
-                pc.setLocalDescription(SimpleSdpObserver(), sdp)
+                // Send the offer straight away; setting it locally runs alongside
                 sendSignal(JSONObject()
                     .put("type", "offer")
                     .put("sessionId", sessionId)
                     .put("sdp", sdp.description))
+                pc.setLocalDescription(SimpleSdpObserver(), sdp)
             }
             override fun onCreateFailure(error: String?) {
                 Log.e(TAG, "createOffer failed: $error"); close()
@@ -158,7 +166,7 @@ class PeerSession(
     fun close() {
         if (closed) return
         closed = true
-        streamer.viewerLeft()
+        if (joined) streamer.viewerLeft()
         runCatching { inputChannel.unregisterObserver(); inputChannel.close() }
         runCatching { pc.close(); pc.dispose() }
         onClosed(this)
